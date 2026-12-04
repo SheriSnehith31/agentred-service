@@ -12,7 +12,6 @@ on:
 permissions:
   contents: read
   packages: write
-  id-token: write   # lets the job ask AWS for short-lived credentials (OIDC), so no AWS keys are stored
 
 jobs:
   deploy:
@@ -32,9 +31,12 @@ jobs:
           docker push $IMAGE:${{ github.sha }}
           docker push $IMAGE:latest
           echo "IMAGE=$IMAGE:${{ github.sha }}" >> $GITHUB_ENV
+      # The new AWS sign-up type does not allow OIDC identity providers, so this job uses a least-privilege
+      # IAM user (it may only run one SSM command on one instance). The keys live in GitHub secrets.
       - uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: ${{ vars.AWS_REGION }}
       - name: Deploy to EC2 with SSM Run Command
         run: |
