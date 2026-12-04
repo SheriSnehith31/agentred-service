@@ -1,0 +1,15 @@
+[tool.pytest.ini_options]
+# Both the project folder (for the app package) and the engine folder (for its flat imports) are importable.
+pythonpath = [".", "engine"]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.coverage.run]
+source = ["app"]
+
+[tool.ruff]
+line-length = 110
+extend-exclude = ["engine"]   # the engine is the original team code and is kept unchanged
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]

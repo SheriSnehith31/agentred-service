@@ -1,0 +1,43 @@
+# Local and single-server stack: API + PostgreSQL (+ optional Ollama for the real model).
+#   docker compose up --build -d
+#   docker compose --profile llm up -d      # also starts Ollama (needs about 4 GB of free RAM)
+services:
+  api:
+    build: .
+    image: ${IMAGE:-agentred-service:local}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://agentred:${POSTGRES_PASSWORD}@db:5432/agentred
+      OLLAMA_BASE_URL: http://ollama:11434
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agentred
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: agentred
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentred"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    profiles: ["llm"]
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  pgdata:
+  ollama:

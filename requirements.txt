@@ -1,0 +1,9 @@
+# Runtime dependencies of AgentRed Service (the engine plus the API layer)
+langgraph>=0.2
+langchain-ollama>=0.2
+pydantic>=2.5
+fastapi>=0.110
+uvicorn[standard]>=0.29
+sqlalchemy>=2.0
+psycopg[binary]>=3.1
+boto3>=1.34
