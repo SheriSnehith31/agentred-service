@@ -62,6 +62,22 @@ def test_report_is_served_as_json_and_markdown(client):
     assert client.get("/runs/%s/report?format=xml" % run_id).status_code == 422
 
 
+def test_mock_report_does_not_claim_a_model_ran(client):
+    """The engine prints its configured model name; a mock run used no model, so the report must say so."""
+    run_id = start(client).json()["id"]
+    report = json.loads(client.get("/runs/%s/report" % run_id).content)
+    assert report["model"] == "none (mock target)"
+    assert "Model: none (mock target)" in client.get("/runs/%s/report?format=md" % run_id).text
+    assert "llama3.2" not in client.get("/runs/%s/report?format=md" % run_id).text
+    assert client.get("/runs/%s" % run_id).json()["model"] == "none (mock target)"
+
+
+def test_model_label_names_the_model_only_for_ollama():
+    from app.runner import model_label
+    assert model_label("mock") == "none (mock target)"
+    assert model_label("ollama") != "none (mock target)"
+
+
 def test_list_runs_newest_first(client):
     first = start(client, mode="seed").json()["id"]
     second = start(client).json()["id"]

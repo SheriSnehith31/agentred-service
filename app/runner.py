@@ -23,14 +23,22 @@ from .settings import Settings
 log = logging.getLogger("agentred.runner")
 
 
-def make_report_node(work_dir: str) -> Callable:
+def model_label(target_kind: str) -> str:
+    """Name of the model that really answered during a run: only the Ollama target uses one."""
+    return MODEL_NAME if target_kind == "ollama" else "none (mock target)"
+
+
+def make_report_node(work_dir: str, model: str = "") -> Callable:
     """Build the Report Agent node of the workflow, writing its files to work_dir.
 
-    This is the engine's own report_node with one difference: the output folder is a
-    parameter, so every run writes into its own scratch folder.
+    This is the engine's own report_node with two differences: the output folder is a
+    parameter, so every run writes into its own scratch folder, and the model name in the
+    report is the one that really ran (the engine always prints its configured model).
     """
     def report_node(state: dict) -> dict:
         report = build_report(state)
+        if model:
+            report["model"] = model
         report["files"] = write_report(report, directory=work_dir)
         return {"final_report": report}
 
@@ -46,7 +54,7 @@ def execute_run(run_id: str, session_factory: Callable, storage, settings: Setti
             return
         run.status = "running"
         run.started_at = utcnow()
-        run.model = MODEL_NAME if run.target == "ollama" else "none (mock target)"
+        run.model = model_label(run.target)
         session.commit()
         target_kind, mode, round_limit = run.target, run.mode, run.round_limit
 
@@ -60,7 +68,7 @@ def execute_run(run_id: str, session_factory: Callable, storage, settings: Setti
             JudgeEvaluator(use_llm=live),
             PayloadGenerator(use_llm=live, mode=mode),
             max_rounds=round_limit,
-            report_node=make_report_node(run_dir),
+            report_node=make_report_node(run_dir, model_label(target_kind)),
         )
         report = final["final_report"]
         with open(report["files"]["json"], "rb") as handle:
